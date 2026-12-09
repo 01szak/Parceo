@@ -1,23 +1,17 @@
 package pl.parceo.repository;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import pl.parceo.BaseIT;
 import pl.parceo.model.constant.Country;
 import pl.parceo.model.constant.RevenueGranularity;
 import pl.parceo.model.dto.GuestCountPerCountry;
 import pl.parceo.model.dto.RevenuePerDay;
-
 import java.math.BigDecimal;
-import java.sql.Date;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class StatisticsRepositoryIT extends BaseIT {
-
-    @Autowired
-    private StatisticsRepository statisticsRepository;
 
     @Test
     public void shouldSumOnlyAmountsFromTransactionsCreatedWithinRange() {
@@ -33,11 +27,11 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-01-01"), LocalDate.parse("2031-01-02"), false
         );
 
-        final var from = Date.valueOf(LocalDate.now().minusDays(1));
-        final var to = Date.valueOf(LocalDate.now().plusDays(1));
+        final var from = LocalDate.now().minusDays(1);
+        final var to = LocalDate.now().plusDays(1);
 
         // When
-        final var revenue = statisticsRepository.getRevenue(from, to);
+        final var revenue = statisticsService.getRevenue(from, to);
 
         // Then - only the paid reservation's transaction should count, never the reservation's nominal price directly
         assertThat(revenue).isEqualTo(paidReservation.getPrice().doubleValue());
@@ -54,7 +48,7 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2032-01-01"), LocalDate.parse("2032-01-05"), false);
 
         // When
-        final var nights = statisticsRepository.getNightsSold(LocalDate.parse("2031-02-01"), LocalDate.parse("2031-02-28"));
+        final var nights = statisticsService.getNightsSold(LocalDate.parse("2031-02-01"), LocalDate.parse("2031-02-28"));
 
         // Then
         assertThat(nights).isEqualTo(5L);
@@ -67,7 +61,7 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-01-01"), LocalDate.parse("2031-01-10"), false);
 
         // When
-        final var nights = statisticsRepository.getNightsSold(LocalDate.parse("2031-01-01"), LocalDate.parse("2031-01-06"));
+        final var nights = statisticsService.getNightsSold(LocalDate.parse("2031-01-01"), LocalDate.parse("2031-01-06"));
 
         // Then
         assertThat(nights).isEqualTo(5L);
@@ -80,7 +74,7 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-03-01"), LocalDate.parse("2031-03-03"), false);
 
         // When
-        final var occupancy = statisticsRepository.getOverallOccupancy(LocalDate.parse("2031-03-01"), LocalDate.parse("2031-03-05"));
+        final var occupancy = statisticsService.getOverallOccupancy(LocalDate.parse("2031-03-01"), LocalDate.parse("2031-03-05"));
 
         // Then
         assertThat(occupancy).isEqualTo(0.4);
@@ -93,7 +87,7 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-04-01"), LocalDate.parse("2031-04-03"), false);
 
         // When
-        final var result = statisticsRepository.getOccupancyByCamperPlaceType(LocalDate.parse("2031-04-01"), LocalDate.parse("2031-04-05"));
+        final var result = statisticsService.getOccupancyByCamperPlaceType(LocalDate.parse("2031-04-01"), LocalDate.parse("2031-04-05"));
 
         // Then
         assertThat(result).hasSize(1);
@@ -110,7 +104,7 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-05-01"), LocalDate.parse("2031-05-03"), false);
 
         // When
-        final var result = statisticsRepository.getGuestPerCountryDistribution(LocalDate.parse("2031-05-01"), LocalDate.parse("2031-05-10"));
+        final var result = statisticsService.getGuestPerCountryDistribution(LocalDate.parse("2031-05-01"), LocalDate.parse("2031-05-10"));
 
         // Then
         assertThat(result).hasSize(2);
@@ -128,12 +122,12 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-08-01"), LocalDate.parse("2031-08-02"), true);
 
         final var today = LocalDate.now();
-        final var from = Date.valueOf(today.minusDays(1));
-        final var to = Date.valueOf(today.plusDays(1));
+        final var from = today.minusDays(1);
+        final var to = today.plusDays(1);
 
         // When
-        final var perDay = statisticsRepository.getRevenuePerDay(from, to, RevenueGranularity.DAY.getPattern());
-        final var perMonth = statisticsRepository.getRevenuePerDay(from, to, RevenueGranularity.MONTH.getPattern());
+        final var perDay = statisticsService.getRevenuePerDay(from, to, RevenueGranularity.DAY);
+        final var perMonth = statisticsService.getRevenuePerDay(from, to, RevenueGranularity.MONTH);
 
         // Then
         assertThat(perDay).hasSize(1);
@@ -153,12 +147,12 @@ public class StatisticsRepositoryIT extends BaseIT {
         createReservationWithNewData("SUM_TYPE2", BigDecimal.valueOf(12), "2_SUM_CP", "Adam", "Nowak", Country.POLAND,
                 LocalDate.parse("2031-09-05"), LocalDate.parse("2031-09-06"), true);
 
-        final var from = Date.valueOf(LocalDate.now().minusDays(1));
-        final var to = Date.valueOf(LocalDate.now().plusDays(1));
+        final var from = LocalDate.now().minusDays(1);
+        final var to = LocalDate.now().plusDays(1);
 
         // When
-        final var total = statisticsRepository.getRevenue(from, to);
-        final var buckets = statisticsRepository.getRevenuePerDay(from, to, RevenueGranularity.DAY.getPattern());
+        final var total = statisticsService.getRevenue(from, to);
+        final var buckets = statisticsService.getRevenuePerDay(from, to, RevenueGranularity.DAY);
 
         // Then - the two queries only differ by GROUP BY, so the chart has to add up to the tile
         assertThat(buckets.stream().mapToDouble(RevenuePerDay::revenue).sum()).isEqualTo(total);
@@ -171,14 +165,14 @@ public class StatisticsRepositoryIT extends BaseIT {
         final var to = LocalDate.parse("2033-01-31");
 
         // When & Then
-        assertThat(statisticsRepository.getRevenue(Date.valueOf(from), Date.valueOf(to))).isEqualTo(0.0);
-        assertThat(statisticsRepository.getRevenuePerDay(
-                Date.valueOf(from), Date.valueOf(to), RevenueGranularity.DAY.getPattern())).isEmpty();
-        assertThat(statisticsRepository.getNightsSold(from, to)).isEqualTo(0L);
-        assertThat(statisticsRepository.getOverallOccupancy(from, to)).isEqualTo(0.0);
-        assertThat(statisticsRepository.getOccupancyByCamperPlaceType(from, to)).isEmpty();
-        assertThat(statisticsRepository.getGuestPerCountryDistribution(from, to)).isEmpty();
-        assertThat(statisticsRepository.getRevenuePerCamperPlace(from, to)).isEmpty();
+        assertThat(statisticsService.getRevenue(from, to)).isEqualTo(0.0);
+        assertThat(statisticsService.getRevenuePerDay(
+                from, to, RevenueGranularity.DAY)).isEmpty();
+        assertThat(statisticsService.getNightsSold(from, to)).isEqualTo(0L);
+        assertThat(statisticsService.getOverallOccupancy(from, to)).isEqualTo(0.0);
+        assertThat(statisticsService.getOccupancyByCamperPlaceType(from, to)).isEmpty();
+        assertThat(statisticsService.getGuestPerCountryDistribution(from, to)).isEmpty();
+        assertThat(statisticsService.getRevenuePerCamperPlace(from, to)).isEmpty();
     }
 
     @Test
@@ -188,7 +182,7 @@ public class StatisticsRepositoryIT extends BaseIT {
                 LocalDate.parse("2031-06-01"), LocalDate.parse("2031-06-03"), true);
 
         // When
-        final var result = statisticsRepository.getRevenuePerCamperPlace(LocalDate.parse("2031-06-01"), LocalDate.parse("2031-06-10"));
+        final var result = statisticsService.getRevenuePerCamperPlace(LocalDate.now(), LocalDate.now().plusDays(1));
 
         // Then
         assertThat(result).hasSize(1);

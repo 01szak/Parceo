@@ -10,6 +10,7 @@ import pl.parceo.model.dto.RevenuePerDay;
 import pl.parceo.model.entity.Reservation;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 
@@ -21,7 +22,7 @@ public interface StatisticsRepository extends org.springframework.data.repositor
         FROM ReservationTransaction rt
         WHERE rt.createdAt BETWEEN :from AND :to
         """)
-    double getRevenue(@Param("from") Date from, @Param("to") Date to);
+    double getRevenue(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @Query("""
         SELECT new pl.parceo.model.dto.RevenuePerDay(
@@ -33,7 +34,7 @@ public interface StatisticsRepository extends org.springframework.data.repositor
         GROUP BY CAST(FUNCTION('DATE_FORMAT', rt.createdAt, :pattern) AS String)
         """)
     List<RevenuePerDay> getRevenuePerDay(
-            @Param("from") Date from, @Param("to") Date to, @Param("pattern") String pattern);
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("pattern") String pattern);
 
     @Query("""
         SELECT COALESCE(SUM(FUNCTION('DATEDIFF', LEAST(r.checkout, :to), GREATEST(r.checkin, :from))), 0) nights
@@ -83,9 +84,9 @@ public interface StatisticsRepository extends org.springframework.data.repositor
         )
         FROM ReservationTransaction rt
         JOIN rt.reservation r
-        WHERE r.checkout >= :from AND r.checkin <= :to AND r.paid = TRUE
+        WHERE rt.createdAt BETWEEN :from AND :to
         GROUP BY r.camperPlace.index
         """)
-    List<RevenuePerCamperPlace> getRevenuePerCamperPlace(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<RevenuePerCamperPlace> getRevenuePerCamperPlace(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
 }

@@ -9,7 +9,6 @@ import pl.parceo.model.dto.RevenuePerCamperPlace;
 import pl.parceo.model.dto.RevenuePerDay;
 import pl.parceo.repository.StatisticsRepository;
 
-import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -20,11 +19,11 @@ public class StatisticsService {
     private final StatisticsRepository statisticsRepository;
 
     public double getRevenue(LocalDate from, LocalDate to) {
-        return statisticsRepository.getRevenue(Date.valueOf(from), Date.valueOf(to));
+        return statisticsRepository.getRevenue(from.atStartOfDay(), to.atStartOfDay());
     }
 
     public List<RevenuePerDay> getRevenuePerDay(LocalDate from, LocalDate to, RevenueGranularity granularity) {
-        return statisticsRepository.getRevenuePerDay(Date.valueOf(from), Date.valueOf(to), granularity.getPattern());
+        return statisticsRepository.getRevenuePerDay(from.atStartOfDay(), to.atStartOfDay(), granularity.getPattern());
     }
 
     public long getNightsSold(LocalDate from, LocalDate to) {
@@ -44,6 +43,6 @@ public class StatisticsService {
     }
 
     public List<RevenuePerCamperPlace> getRevenuePerCamperPlace(LocalDate from, LocalDate to) {
-        return statisticsRepository.getRevenuePerCamperPlace(from, to);
+        return statisticsRepository.getRevenuePerCamperPlace(from.atStartOfDay(), to.atStartOfDay());
     }
 }
