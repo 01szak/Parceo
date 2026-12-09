@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -31,17 +32,26 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
                 return Specification.where((Specification<T>) null);
             }
 
-            var spec = Specification.where(new GenericSpecification<T>(criteria[0]));
+            return combine(Arrays.asList(criteria));
+        }
 
-            for (int i = 1; i < criteria.length; i++) {
-                if (JoinOperator.OR.equals(criteria[i].getJoinOperator())) {
-                    spec = spec.or(new GenericSpecification<>(criteria[i]));
+        private Specification<T> combine(List<SearchCriteria> criteria) {
+            var spec = Specification.where(toSpecification(criteria.getFirst()));
+
+            for (var next : criteria.subList(1, criteria.size())) {
+                if (JoinOperator.OR.equals(next.getJoinOperator())) {
+                    spec = spec.or(toSpecification(next));
                 } else {
-                    spec = spec.and(new GenericSpecification<>(criteria[i]));
+                    spec = spec.and(toSpecification(next));
                 }
             }
-
             return spec;
+        }
+
+        private Specification<T> toSpecification(SearchCriteria criteria) {
+            return criteria.isGroup()
+                    ? combine(criteria.getNested())
+                    : new GenericSpecification<>(criteria);
         }
     }
 
@@ -58,7 +68,7 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
         if (
                 searchCriteria == null
                 || searchCriteria.length == 0
-                || Arrays.stream(searchCriteria).filter(sc -> sc.getObject().key().isEmpty()).count() > 0
+                || Arrays.stream(searchCriteria).anyMatch(this::hasEmptyKey)
         ) {
             return findAll(pageable);
         }
@@ -69,6 +79,13 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
 
     private Specification<T> buildSpecification(SearchCriteria[] searchCriteria) {
         return new SpecificationBuilder().build(searchCriteria);
+    }
+
+    private boolean hasEmptyKey(SearchCriteria searchCriteria) {
+        if (searchCriteria.isGroup()) {
+            return searchCriteria.getNested().stream().anyMatch(this::hasEmptyKey);
+        }
+        return searchCriteria.getObject() == null || searchCriteria.getObject().key().isEmpty();
     }
 
     public Page<T> findBy(SearchCriteria ...searchCriteria) {

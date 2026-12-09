@@ -74,4 +74,5 @@ public class SearchCriteriaTest {
         assertThat(result[2].getValue()).isEqualTo("PL");
         assertThat(result[2].getJoinOperator()).isEqualTo(JoinOperator.OR);
     }
+
 }

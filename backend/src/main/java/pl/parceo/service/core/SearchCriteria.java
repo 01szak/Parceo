@@ -1,5 +1,6 @@
 package pl.parceo.service.core;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -10,24 +11,28 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
-
 
 @Getter
 @Builder
 @AllArgsConstructor
 public class SearchCriteria {
 
-    @NotNull  private Join object;
-    @NotNull  private Operation operation;
-    @NotNull  private String value;
+    @Nullable private Join object;
+    @Nullable private Operation operation;
+    @Nullable private String value;
     @Nullable private String secondValue;
     @Nullable private JoinOperator joinOperator;
+    @Nullable private List<SearchCriteria> nested;
 
     public record Join (@NotNull String key, @Nullable Join inner) {
         public Join(@NotNull String key) {
             this(key, null);
         }
+    }
+
+    @JsonIgnore
+    public boolean isGroup() {
+        return nested != null && !nested.isEmpty();
     }
 
     @lombok.Builder
@@ -37,17 +42,55 @@ public class SearchCriteria {
 
     public static class SearchCriteriaBuilder {
         private final List<SearchCriteria> searchCriteriaList = new ArrayList<>();
+        private JoinOperator pendingOperator;
+
+        static SearchCriteria group(JoinOperator operator, List<SearchCriteria> children) {
+            return new SearchCriteria(null, null, null, null, operator, children);
+        }
 
         public SearchCriteriaBuilder and() {
-            this.joinOperator = JoinOperator.AND;
-            searchCriteriaList.add(new SearchCriteria(this.object, this.operation, this.value, this.secondValue, this.joinOperator));
-            return this;
+            return close(JoinOperator.AND);
         }
 
         public SearchCriteriaBuilder or() {
-            this.joinOperator = JoinOperator.OR;
-            searchCriteriaList.add(new SearchCriteria(this.object, this.operation, this.value, this.secondValue, this.joinOperator));
+            return close(JoinOperator.OR);
+        }
+
+        public SearchCriteriaBuilder and(SearchCriteriaBuilder builder) {
+            return nest(builder, JoinOperator.AND);
+        }
+
+        public SearchCriteriaBuilder or(SearchCriteriaBuilder builder) {
+            return nest(builder, JoinOperator.OR);
+        }
+
+        private SearchCriteriaBuilder close(JoinOperator operator) {
+            flush();
+            pendingOperator = operator;
             return this;
+        }
+
+        private SearchCriteriaBuilder nest(SearchCriteriaBuilder builder, JoinOperator operator) {
+            flush();
+            searchCriteriaList.add(group(operator, builder.drain()));
+            pendingOperator = null;
+            return this;
+        }
+
+        private void flush() {
+            if (object == null) {
+                return;
+            }
+            searchCriteriaList.add(new SearchCriteria(object, operation, value, secondValue, pendingOperator, null));
+            object = null;
+            operation = null;
+            value = null;
+            secondValue = null;
+        }
+
+        private List<SearchCriteria> drain() {
+            flush();
+            return searchCriteriaList;
         }
 
         private SearchCriteria build() {
@@ -55,11 +98,10 @@ public class SearchCriteria {
         }
 
         /*
-            Use this method for criteria chaining
+         *  Use this method for criteria chaining
          */
         public SearchCriteria[] buildArray() {
-            //Add pending criteria
-            searchCriteriaList.add(new SearchCriteria(this.object, this.operation, this.value, this.secondValue, this.joinOperator));
+            flush();
             return searchCriteriaList.toArray(SearchCriteria[]::new);
         }
     }
