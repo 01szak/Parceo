@@ -14,19 +14,20 @@ describe('reservationCriteria', () => {
     expect(reservationCriteria('all', NO_FILTERS, '', today)).toEqual([]);
   });
 
-  it('puts the text search first, as the only OR group', () => {
+  it('sends the text search as one OR group', () => {
     const criteria = reservationCriteria('unpaid', NO_FILTERS, ' Nowak ', today);
-    expect(criteria.slice(0, 3).map(c => [c.object, c.value, c.joinOperator])).toEqual([
+    expect(criteria[0].joinOperator).toEqual('AND');
+    expect(criteria[0].nested!.map(c => [c.object, c.value, c.joinOperator])).toEqual([
       [{key: 'guest', inner: {key: 'firstname'}}, 'Nowak', undefined],
       [{key: 'guest', inner: {key: 'lastname'}}, 'Nowak', 'OR'],
       [{key: 'guest', inner: {key: 'carRegistration'}}, 'Nowak', 'OR'],
     ]);
-    expect(criteria[3]).toEqual(jasmine.objectContaining({object: {key: 'paid'}, value: 'false', joinOperator: 'AND'}));
+    expect(criteria[1]).toEqual(jasmine.objectContaining({object: {key: 'paid'}, value: 'false', joinOperator: 'AND'}));
   });
 
   it('maps "late" to an expired, unpaid reservation', () => {
     const criteria = reservationCriteria('all', {...NO_FILTERS, status: 'late'}, '', today);
-    expect(criteria.map(c => [c.object.key, c.value])).toEqual([['reservationStatus', 'EXPIRED'], ['paid', 'false']]);
+    expect(criteria.map(c => [c.object?.key, c.value])).toEqual([['reservationStatus', 'EXPIRED'], ['paid', 'false']]);
   });
 
   it('counts the arrival ranges from today', () => {

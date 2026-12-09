@@ -4,8 +4,9 @@
 import { Join } from '../models/join';
 export interface SearchCriteria {
   joinOperator?: 'AND' | 'OR';
-  object: Join;
-  operation: 'EQUALS' | 'NOT_EQUALS' | 'LESS_THEN' | 'GREATER_THEN' | 'BETWEEN' | 'LIKE';
+  nested?: Array<SearchCriteria>;
+  object?: Join;
+  operation?: 'EQUALS' | 'NOT_EQUALS' | 'LESS_THEN' | 'GREATER_THEN' | 'BETWEEN' | 'LIKE';
   secondValue?: string;
-  value: string;
+  value?: string;
 }
