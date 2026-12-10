@@ -6,12 +6,14 @@ import pl.parceo.model.constant.Country;
 import pl.parceo.model.constant.RevenueGranularity;
 import pl.parceo.model.dto.GuestCountPerCountry;
 import pl.parceo.model.dto.RevenuePerDay;
+import pl.parceo.model.entity.CamperPlaceType;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class StatisticsRepositoryIT extends BaseIT {
+public class StatisticsServiceIT extends BaseIT {
 
     @Test
     public void shouldSumOnlyAmountsFromTransactionsCreatedWithinRange() {
@@ -189,6 +191,24 @@ public class StatisticsRepositoryIT extends BaseIT {
         assertThat(result.get(0).camperPlaceIndex()).isEqualTo("1_REV_CP_INDEX");
         assertThat(result.get(0).nightsSold()).isEqualTo(2L);
         assertThat(result.get(0).revenue()).isEqualTo(paidReservation.getPrice().doubleValue());
+    }
+
+    @Test
+    public void overallOccupancyShouldIncludeOnlyTheOccupiedDaysOfTheGivenPeriod() {
+        //given
+        var cpt = camperPlaceTypeService.create(new CamperPlaceType("type", BigDecimal.valueOf(100)));
+        var cp1 = createCamperPlace("1", cpt);
+        var cp2 = createCamperPlace("2", cpt);
+        var g = createGuest("fName", "lName", Country.AFGHANISTAN);
+        var nowPlusTen = LocalDate.now().plusDays(10);
+        createReservation(cp1, nowPlusTen, nowPlusTen.plusDays(1), g, true);
+        createReservation(cp2, nowPlusTen.minusDays(2), nowPlusTen.plusDays(2), g, true);
+
+        //when
+        var actual = statisticsService.getOverallOccupancy(nowPlusTen, nowPlusTen);
+
+        //then
+        assertThat(actual).isEqualTo(1D);
     }
 
 }

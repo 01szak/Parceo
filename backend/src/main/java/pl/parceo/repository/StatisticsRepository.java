@@ -11,7 +11,6 @@ import pl.parceo.model.entity.Reservation;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Date;
 import java.util.List;
 
 @Repository
@@ -45,12 +44,27 @@ public interface StatisticsRepository extends org.springframework.data.repositor
 
     @Query("""
         SELECT COALESCE(
-                CAST(SUM(FUNCTION('DATEDIFF', r.checkout, r.checkin)) AS double)
-                / ((CAST(FUNCTION('DATEDIFF', :to, :from) AS long) + 1) * (SELECT COUNT(cp) FROM CamperPlace cp))
-        , 0.0) overall_occupancy
+                CAST(
+                    SUM(
+                       CASE WHEN FUNCTION('DATEDIFF', :to, :from) = 0
+                            THEN 1 
+                            ELSE
+                               CASE
+                                  WHEN FUNCTION('DATEDIFF', :to, :from)
+                                       < FUNCTION('DATEDIFF', r.checkout, r.checkin)
+                                  THEN FUNCTION('DATEDIFF', :to, :from)
+                                  ELSE FUNCTION('DATEDIFF', r.checkout, r.checkin)
+                              END
+                      END
+                    )
+                AS double) 
+                / ((CAST(FUNCTION('DATEDIFF', :to, :from) AS long) + 1) * (SELECT COUNT(cp) FROM CamperPlace cp)),
+                0.0 
+        ) 
         FROM Reservation r
+        LEFT JOIN r.camperPlace cp
         WHERE r.checkout >= :from AND r.checkin <= :to
-        """)
+    """)
     double getOverallOccupancy(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Query("""
