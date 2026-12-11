@@ -19,11 +19,11 @@ public class StatisticsService {
     private final StatisticsRepository statisticsRepository;
 
     public double getRevenue(LocalDate from, LocalDate to) {
-        return statisticsRepository.getRevenue(from.atStartOfDay(), to.atStartOfDay());
+        return statisticsRepository.getRevenue(from.atStartOfDay(), to.plusDays(1).atStartOfDay());
     }
 
     public List<RevenuePerDay> getRevenuePerDay(LocalDate from, LocalDate to, RevenueGranularity granularity) {
-        return statisticsRepository.getRevenuePerDay(from.atStartOfDay(), to.atStartOfDay(), granularity.getPattern());
+        return statisticsRepository.getRevenuePerDay(from.atStartOfDay(), to.plusDays(1).atStartOfDay(), granularity.getPattern());
     }
 
     public long getNightsSold(LocalDate from, LocalDate to) {
@@ -43,6 +43,6 @@ public class StatisticsService {
     }
 
     public List<RevenuePerCamperPlace> getRevenuePerCamperPlace(LocalDate from, LocalDate to) {
-        return statisticsRepository.getRevenuePerCamperPlace(from.atStartOfDay(), to.atStartOfDay());
+        return statisticsRepository.getRevenuePerCamperPlace(from.atStartOfDay(), to.plusDays(1).atStartOfDay());
     }
 }
