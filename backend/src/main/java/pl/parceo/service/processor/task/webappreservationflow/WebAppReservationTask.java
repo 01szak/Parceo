@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import static pl.parceo.model.constant.ReservationStatus.UNVERIFIED;
 import static pl.parceo.model.constant.TaskType.SEND_EMAIL_AUTHENTICATION_TASK;
+import pl.parceo.model.entity.Guest;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -57,8 +58,13 @@ public class WebAppReservationTask implements ExecutableTask {
             return;
         }
 
-        final var byEmail = SearchCriteria.builder().object(new SearchCriteria.Join("email")).operation(Operation.EQUALS).value(reservationDTO.guest().email()).buildArray();
-        final var guestOpt = guestService.findBy(byEmail).stream().findFirst();
+        final var email = reservationDTO.guest().email();
+        //without an e-mail there is nothing to match by (a search condition without a value is refused)
+        final var guestOpt = email == null
+                ? Optional.<Guest>empty()
+                : guestService.findBy(
+                        SearchCriteria.builder().object(new SearchCriteria.Join("email")).operation(Operation.EQUALS).value(email).buildArray()
+                ).stream().findFirst();
         //If the guest already exists (matched by email) we reuse that entity so the reservation
         //is linked to a persisted guest id.
         final var guest = guestOpt.isPresent() ? DtoMapper.getGuestDTO(guestService.update(guestOpt.get())) : reservationDTO.guest();
