@@ -27,15 +27,15 @@ public class StatisticsService {
     }
 
     public long getNightsSold(LocalDate from, LocalDate to) {
-        return statisticsRepository.getNightsSold(from, to);
+        return statisticsRepository.getNightsSold(from, to.plusDays(1));
     }
 
     public double getOverallOccupancy(LocalDate from, LocalDate to) {
-        return statisticsRepository.getOverallOccupancy(from, to);
+        return statisticsRepository.getOverallOccupancy(from, to.plusDays(1));
     }
 
     public List<OccupancyPerCamperPlaceType> getOccupancyByCamperPlaceType(LocalDate from, LocalDate to) {
-        return statisticsRepository.getOccupancyByCamperPlaceType(from, to);
+        return statisticsRepository.getOccupancyByCamperPlaceType(from, to.plusDays(1));
     }
 
     public List<GuestCountPerCountry> getGuestPerCountryDistribution(LocalDate from, LocalDate to) {

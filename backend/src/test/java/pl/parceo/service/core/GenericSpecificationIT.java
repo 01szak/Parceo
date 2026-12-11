@@ -4,6 +4,7 @@ import pl.parceo.BaseIT;
 import pl.parceo.exception.ClientSideException;
 import pl.parceo.exception.UserInputException;
 import pl.parceo.model.constant.Country;
+import pl.parceo.model.constant.JoinOperator;
 import pl.parceo.model.constant.Operation;
 import pl.parceo.model.dto.CamperPlaceDTO;
 import pl.parceo.model.dto.CamperPlaceTypeDTO;
@@ -517,6 +518,67 @@ class GenericSpecificationIT extends BaseIT {
 
         assertThat(result).hasSize(2);
         assertThat(result.stream().filter(g -> lastname3.equals(g.getLastname())).toList()).hasSize(0);
+    }
+
+    @Test
+    void shouldRejectAnEmptyGroup() {
+        // given - a condition next to a group without any condition in it
+        var criteria = new SearchCriteria[]{
+                new SearchCriteria(new SearchCriteria.Join("firstname"), Operation.EQUALS, GUEST_FN, null, null, null),
+                new SearchCriteria(null, null, null, null, JoinOperator.AND, List.of())
+        };
+
+        // when & then
+        assertThatThrownBy(() -> guestService.findBy(criteria)).isInstanceOf(ClientSideException.class);
+    }
+
+    @Test
+    void shouldRejectAnEmptyGroupNestedInAGroup() {
+        // given
+        var criteria = new SearchCriteria[]{
+                new SearchCriteria(null, null, null, null, JoinOperator.AND, List.of(
+                        new SearchCriteria(new SearchCriteria.Join("firstname"), Operation.EQUALS, GUEST_FN, null, null, null),
+                        new SearchCriteria(null, null, null, null, JoinOperator.OR, List.of())
+                ))
+        };
+
+        // when & then
+        assertThatThrownBy(() -> guestService.findBy(criteria)).isInstanceOf(ClientSideException.class);
+    }
+
+    @Test
+    void shouldRejectAConditionWithoutValue() {
+        // given
+        var criteria = new SearchCriteria[]{
+                new SearchCriteria(new SearchCriteria.Join("firstname"), Operation.LIKE, null, null, null, null)
+        };
+
+        // when & then
+        assertThatThrownBy(() -> guestService.findBy(criteria)).isInstanceOf(ClientSideException.class);
+    }
+
+    @Test
+    void shouldRejectAConditionWithoutOperation() {
+        // given
+        var criteria = new SearchCriteria[]{
+                new SearchCriteria(new SearchCriteria.Join("firstname"), null, GUEST_FN, null, null, null)
+        };
+
+        // when & then
+        assertThatThrownBy(() -> guestService.findBy(criteria)).isInstanceOf(ClientSideException.class);
+    }
+
+    @Test
+    void shouldRejectAConditionWithoutValueInsideAGroup() {
+        // given
+        var criteria = new SearchCriteria[]{
+                new SearchCriteria(null, null, null, null, JoinOperator.AND, List.of(
+                        new SearchCriteria(new SearchCriteria.Join("firstname"), Operation.LIKE, null, null, null, null)
+                ))
+        };
+
+        // when & then
+        assertThatThrownBy(() -> guestService.findBy(criteria)).isInstanceOf(ClientSideException.class);
     }
 }
 

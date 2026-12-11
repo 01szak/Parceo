@@ -1,5 +1,7 @@
 package pl.parceo.service.core;
 
+import org.apache.commons.lang3.StringUtils;
+import pl.parceo.exception.ClientSideException;
 import pl.parceo.model.constant.JoinOperator;
 import pl.parceo.model.entity.DbObject;
 import pl.parceo.repository.CRUDRepository;
@@ -12,7 +14,6 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -65,6 +66,10 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
             pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), UPDATED_AT_DESC);
         }
 
+        if (searchCriteria != null) {
+            Arrays.stream(searchCriteria).forEach(this::validate);
+        }
+
         if (
                 searchCriteria == null
                 || searchCriteria.length == 0
@@ -81,11 +86,38 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
         return new SpecificationBuilder().build(searchCriteria);
     }
 
+    /*
+     * An empty group would otherwise be taken for a criterion with an empty key and switch the whole search off,
+     * and a condition without an operation or a value fails in GenericSpecification with a NullPointerException,
+     * so both are refused with a client error. A condition without a key keeps meaning "no filtering" (hasEmptyKey).
+     */
+    private void validate(SearchCriteria searchCriteria) {
+        if (searchCriteria == null) {
+            throw new ClientSideException("search criterion cannot be null");
+        }
+        if (searchCriteria.getNested() != null) {
+            if (searchCriteria.getNested().isEmpty()) {
+                throw new ClientSideException("a search group needs at least one condition");
+            }
+            searchCriteria.getNested().forEach(this::validate);
+            return;
+        }
+        if (hasEmptyKey(searchCriteria)) {
+            return;
+        }
+        if (searchCriteria.getOperation() == null) {
+            throw new ClientSideException("operation is required in a search condition");
+        }
+        if (searchCriteria.getValue() == null) {
+            throw new ClientSideException("value is required in a search condition");
+        }
+    }
+
     private boolean hasEmptyKey(SearchCriteria searchCriteria) {
         if (searchCriteria.isGroup()) {
             return searchCriteria.getNested().stream().anyMatch(this::hasEmptyKey);
         }
-        return searchCriteria.getObject() == null || searchCriteria.getObject().key().isEmpty();
+        return searchCriteria.getObject() == null || StringUtils.isBlank(searchCriteria.getObject().key());
     }
 
     public Page<T> findBy(SearchCriteria ...searchCriteria) {

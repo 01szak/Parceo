@@ -35,48 +35,41 @@ public interface StatisticsRepository extends org.springframework.data.repositor
     List<RevenuePerDay> getRevenuePerDay(
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("pattern") String pattern);
 
+    /*
+     * The three queries below take `to` as the day after the last day of the report, so [from, to) holds the
+     * nights of the report. A night belongs to the day it starts on, the same as a stay holds [checkin, checkout),
+     * so a reservation contributes only the nights its stay and the report have in common.
+     */
+
     @Query("""
         SELECT COALESCE(SUM(FUNCTION('DATEDIFF', LEAST(r.checkout, :to), GREATEST(r.checkin, :from))), 0) nights
         FROM Reservation r
-        WHERE r.checkin <= :to AND r.checkout >= :from
+        WHERE r.checkin < :to AND r.checkout > :from
         """)
     long getNightsSold(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Query("""
         SELECT COALESCE(
-                CAST(
-                    SUM(
-                       CASE WHEN FUNCTION('DATEDIFF', :to, :from) = 0
-                            THEN 1 
-                            ELSE
-                               CASE
-                                  WHEN FUNCTION('DATEDIFF', :to, :from)
-                                       < FUNCTION('DATEDIFF', r.checkout, r.checkin)
-                                  THEN FUNCTION('DATEDIFF', :to, :from)
-                                  ELSE FUNCTION('DATEDIFF', r.checkout, r.checkin)
-                              END
-                      END
-                    )
-                AS double) 
-                / ((CAST(FUNCTION('DATEDIFF', :to, :from) AS long) + 1) * (SELECT COUNT(cp) FROM CamperPlace cp)),
-                0.0 
-        ) 
+            CAST(SUM(FUNCTION('DATEDIFF', LEAST(r.checkout, :to), GREATEST(r.checkin, :from))) AS double)
+                / (CAST(FUNCTION('DATEDIFF', :to, :from) AS long) * (SELECT COUNT(cp) FROM CamperPlace cp)),
+            0.0
+        )
         FROM Reservation r
-        LEFT JOIN r.camperPlace cp
-        WHERE r.checkout >= :from AND r.checkin <= :to
-    """)
+        WHERE r.checkin < :to AND r.checkout > :from
+        """)
     double getOverallOccupancy(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    //starts from the places, so a type whose places stood empty for the whole report is listed with 0;
+    //the date conditions sit in ON, in WHERE they would turn the LEFT JOIN back into an inner one
     @Query("""
         SELECT new pl.parceo.model.dto.OccupancyPerCamperPlaceType(
             cpt.typeName,
-            CAST(SUM(FUNCTION('DATEDIFF', r.checkout, r.checkin)) AS double)
-                / ((CAST(FUNCTION('DATEDIFF', :to, :from) AS long) + 1) * (SELECT COUNT(cp2) FROM CamperPlace cp2 WHERE cp2.camperPlaceType.id = cpt.id))
+            CAST(COALESCE(SUM(FUNCTION('DATEDIFF', LEAST(r.checkout, :to), GREATEST(r.checkin, :from))), 0) AS double)
+                / (CAST(FUNCTION('DATEDIFF', :to, :from) AS long) * COUNT(DISTINCT cp.id))
         )
-        FROM Reservation r
-        JOIN r.camperPlace cp
+        FROM CamperPlace cp
         JOIN cp.camperPlaceType cpt
-        WHERE r.checkout >= :from AND r.checkin <= :to
+        LEFT JOIN Reservation r ON r.camperPlace = cp AND r.checkin < :to AND r.checkout > :from
         GROUP BY cpt.id, cpt.typeName
         """)
     List<OccupancyPerCamperPlaceType> getOccupancyByCamperPlaceType(@Param("from") LocalDate from, @Param("to") LocalDate to);
