@@ -1,5 +1,7 @@
 package pl.parceo.service.core;
 
+import org.apache.commons.lang3.StringUtils;
+import pl.parceo.exception.ClientSideException;
 import pl.parceo.model.constant.JoinOperator;
 import pl.parceo.model.entity.DbObject;
 import pl.parceo.repository.CRUDRepository;
@@ -31,17 +33,26 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
                 return Specification.where((Specification<T>) null);
             }
 
-            var spec = Specification.where(new GenericSpecification<T>(criteria[0]));
+            return combine(Arrays.asList(criteria));
+        }
 
-            for (int i = 1; i < criteria.length; i++) {
-                if (JoinOperator.OR.equals(criteria[i].getJoinOperator())) {
-                    spec = spec.or(new GenericSpecification<>(criteria[i]));
+        private Specification<T> combine(List<SearchCriteria> criteria) {
+            var spec = Specification.where(toSpecification(criteria.getFirst()));
+
+            for (var next : criteria.subList(1, criteria.size())) {
+                if (JoinOperator.OR.equals(next.getJoinOperator())) {
+                    spec = spec.or(toSpecification(next));
                 } else {
-                    spec = spec.and(new GenericSpecification<>(criteria[i]));
+                    spec = spec.and(toSpecification(next));
                 }
             }
-
             return spec;
+        }
+
+        private Specification<T> toSpecification(SearchCriteria criteria) {
+            return criteria.isGroup()
+                    ? combine(criteria.getNested())
+                    : new GenericSpecification<>(criteria);
         }
     }
 
@@ -55,10 +66,14 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
             pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), UPDATED_AT_DESC);
         }
 
+        if (searchCriteria != null) {
+            Arrays.stream(searchCriteria).forEach(this::validate);
+        }
+
         if (
                 searchCriteria == null
                 || searchCriteria.length == 0
-                || Arrays.stream(searchCriteria).filter(sc -> sc.getObject().key().isEmpty()).count() > 0
+                || Arrays.stream(searchCriteria).anyMatch(this::hasEmptyKey)
         ) {
             return findAll(pageable);
         }
@@ -69,6 +84,40 @@ public abstract class CRUDServiceImpl<T extends DbObject> implements CRUDService
 
     private Specification<T> buildSpecification(SearchCriteria[] searchCriteria) {
         return new SpecificationBuilder().build(searchCriteria);
+    }
+
+    /*
+     * An empty group would otherwise be taken for a criterion with an empty key and switch the whole search off,
+     * and a condition without an operation or a value fails in GenericSpecification with a NullPointerException,
+     * so both are refused with a client error. A condition without a key keeps meaning "no filtering" (hasEmptyKey).
+     */
+    private void validate(SearchCriteria searchCriteria) {
+        if (searchCriteria == null) {
+            throw new ClientSideException("search criterion cannot be null");
+        }
+        if (searchCriteria.getNested() != null) {
+            if (searchCriteria.getNested().isEmpty()) {
+                throw new ClientSideException("a search group needs at least one condition");
+            }
+            searchCriteria.getNested().forEach(this::validate);
+            return;
+        }
+        if (hasEmptyKey(searchCriteria)) {
+            return;
+        }
+        if (searchCriteria.getOperation() == null) {
+            throw new ClientSideException("operation is required in a search condition");
+        }
+        if (searchCriteria.getValue() == null) {
+            throw new ClientSideException("value is required in a search condition");
+        }
+    }
+
+    private boolean hasEmptyKey(SearchCriteria searchCriteria) {
+        if (searchCriteria.isGroup()) {
+            return searchCriteria.getNested().stream().anyMatch(this::hasEmptyKey);
+        }
+        return searchCriteria.getObject() == null || StringUtils.isBlank(searchCriteria.getObject().key());
     }
 
     public Page<T> findBy(SearchCriteria ...searchCriteria) {
