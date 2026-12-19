@@ -3,7 +3,7 @@ pipeline {
 
     parameters {
         choice(name: 'COMPONENT', choices: ['all', 'backend', 'frontend'], description: 'Which part of the application to build and deploy')
-        choice(name: 'PROFILE', choices: ['stage', 'prod', 'migration-test'], description: 'Target environment (migration-test applies to backend only)')
+        choice(name: 'PROFILE', choices: ['stage', 'prod', 'migration-test'], description: 'Target environment')
     }
 
     tools {
@@ -142,7 +142,7 @@ pipeline {
             when {
                 allOf {
                     expression { params.COMPONENT in ['all', 'frontend'] }
-                    expression { params.PROFILE in ['stage', 'prod'] }
+                    expression { params.PROFILE in ['stage', 'prod', 'migration-test'] }
                 }
             }
             steps {
