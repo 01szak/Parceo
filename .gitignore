@@ -35,6 +35,10 @@ buildNumber.properties
 hs_err_pid*
 
 ### Frontend (Angular) ###
+# the npm project lives in frontend/; anything installed at the root is a local accident
+/node_modules/
+/package.json
+/package-lock.json
 frontend/node_modules/
 frontend/dist/
 frontend/out-tsc/

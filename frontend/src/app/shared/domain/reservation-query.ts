@@ -1,10 +1,11 @@
 import {SearchCriteria} from '../../api';
 import {addDays} from './stay-range';
-import {criteria as pathCriterion} from './search-criteria';
+import {criteria as pathCriterion, group} from './search-criteria';
 
 /*
- * The backend combines criteria strictly from left to right ((a OR b) AND c ...), without brackets,
- * so the only OR group (the text search) always goes first and everything else is joined with AND.
+ * The backend combines criteria from left to right, joining each one to the result so far by its own
+ * joinOperator (the first one's is ignored). A group is one bracket, so the OR of the text search
+ * stays a single criteria and the rest is joined with AND regardless of the order.
  */
 
 export type ReservationViewId = 'active' | 'coming' | 'lastWeek' | 'recent' | 'unpaid' | 'all';
@@ -136,15 +137,15 @@ function arrivalCriteria(arrival: ArrivalFilter, today: string): SearchCriteria[
   }
 }
 
-//guest's first name, last name or the car registration contain the text (the only OR group, so it goes first)
+//guest's first name, last name or the car registration contain the text
 function searchCriteria(text: string): SearchCriteria[] {
   const value = text.trim();
   if (!value) return [];
-  return [
+  return [group([
     criterion('guest.firstname', 'LIKE', value, {joinOperator: undefined}),
     criterion('guest.lastname', 'LIKE', value, {joinOperator: 'OR'}),
     criterion('guest.carRegistration', 'LIKE', value, {joinOperator: 'OR'}),
-  ];
+  ])];
 }
 
 /**
