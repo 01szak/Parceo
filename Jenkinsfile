@@ -2,7 +2,6 @@ pipeline {
     agent any
 
     parameters {
-        choice(name: 'COMPONENT', choices: ['all', 'backend', 'frontend'], description: 'Which part of the application to build and deploy')
         choice(name: 'PROFILE', choices: ['stage', 'prod', 'migration-test'], description: 'Target environment')
     }
 
@@ -31,7 +30,6 @@ pipeline {
         stage('Initialize') {
             steps {
                 sh '''
-                    echo "Component: ${COMPONENT}"
                     echo "Environment: ${SPRING_PROFILE}"
                     java --version
                     mvn --version
@@ -44,7 +42,6 @@ pipeline {
         // ---------- Backend ----------
 
         stage('Backend: Build') {
-            when { expression { params.COMPONENT in ['all', 'backend'] } }
             steps {
                 dir('backend') {
                     // Hardcoded profile forces Spring to use application-prod.properties
@@ -54,12 +51,7 @@ pipeline {
         }
 
         stage('Backend: Prepare Migration Dump') {
-            when {
-                allOf {
-                    expression { params.COMPONENT in ['all', 'backend'] }
-                    expression { params.PROFILE == 'migration-test' }
-                }
-            }
+            when {expression { params.PROFILE == 'migration-test' }}
             steps {
                 script {
                     def latestFolder = sh(
@@ -92,7 +84,6 @@ pipeline {
         }
 
         stage('Backend: Deploy (Docker Compose)') {
-            when { expression { params.COMPONENT in ['all', 'backend'] } }
             steps {
                 dir('backend') {
                     withCredentials([
@@ -122,12 +113,6 @@ pipeline {
         // ---------- Frontend ----------
 
         stage('Frontend: Build') {
-            when {
-                allOf {
-                    expression { params.COMPONENT in ['all', 'frontend'] }
-                    expression { params.PROFILE in ['stage', 'prod'] }
-                }
-            }
             steps {
                 dir('frontend') {
                     sh '''
@@ -139,12 +124,6 @@ pipeline {
         }
 
         stage('Frontend: Deploy') {
-            when {
-                allOf {
-                    expression { params.COMPONENT in ['all', 'frontend'] }
-                    expression { params.PROFILE in ['stage', 'prod', 'migration-test'] }
-                }
-            }
             steps {
                 dir('frontend') {
                     sh """
@@ -163,7 +142,7 @@ pipeline {
             cleanWs()
         }
         success {
-            echo "Deployed '${params.COMPONENT}' to environment ${params.PROFILE}."
+            echo "Deployed to environment ${params.PROFILE}."
         }
         failure {
             echo "Deployment failed. Check the Jenkins logs."
