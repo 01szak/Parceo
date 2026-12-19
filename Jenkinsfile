@@ -23,7 +23,7 @@ pipeline {
         NOVU_SERVER_URL = "http://api:3000"
 
         // Frontend
-        TARGET_DIR      = "/var/www/html/parceo/${params.PROFILE}"
+        TARGET_DIR      = "/var/www/html/parceo/${params.PROFILE == 'prod' ? 'prod' : 'stage'}"
     }
 
     stages {
