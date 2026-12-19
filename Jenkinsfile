@@ -45,7 +45,7 @@ pipeline {
             steps {
                 dir('backend') {
                     // Hardcoded profile forces Spring to use application-prod.properties
-                    sh "mvn clean package -DskipTests -Dspring.profiles.active=prod"
+                    sh "mvn clean verify -Dspring.profiles.active=prod"
                 }
             }
         }
