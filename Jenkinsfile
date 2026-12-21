@@ -12,13 +12,13 @@ pipeline {
     }
 
     environment {
-        APP_NAME        = "camper_park"
+        APP_NAME        = "parceo"
         SPRING_PROFILE  = "${params.PROFILE}"
 
         // Backend
-        EXTERNAL_PORT   = "${params.PROFILE == 'prod' ? '2000' : '2001'}"
-        LOCAL_PATH      = "/var/www/backend/camper_park_v2-${params.PROFILE}"
-        DB_NAME         = "camper_park_${params.PROFILE}"
+        EXTERNAL_PORT   = "${params.PROFILE == 'prod' ? '6000' : '6001'}"
+        LOCAL_PATH      = "/var/www/backend/parceo-${params.PROFILE}"
+        DB_NAME         = "parceo_${params.PROFILE}"
         DUMPS_DIR       = "/home/camper_park/backups"
         NOVU_SERVER_URL = "http://api:3000"
 
@@ -44,14 +44,14 @@ pipeline {
         stage('Backend: Build') {
             steps {
                 dir('backend') {
-                    // Hardcoded profile forces Spring to use application-prod.properties
-                    sh "mvn clean verify -Dspring.profiles.active=prod"
+                    withEnv(['SPRING_PROFILES_ACTIVE=test']) {
+                        sh 'mvn clean verify'
+                    }
                 }
             }
         }
 
         stage('Backend: Prepare Migration Dump') {
-            when {expression { params.PROFILE == 'migration-test' }}
             steps {
                 script {
                     def latestFolder = sh(
@@ -87,23 +87,20 @@ pipeline {
             steps {
                 dir('backend') {
                     withCredentials([
-                        usernamePassword(credentialsId: "camper_park_db_${SPRING_PROFILE}", passwordVariable: 'DB_PASSWORD', usernameVariable: 'DB_USER'),
+                        usernamePassword(credentialsId: "parceo_db_${SPRING_PROFILE}", passwordVariable: 'DB_PASSWORD', usernameVariable: 'DB_USER'),
                         string(credentialsId: "${SPRING_PROFILE}-db-root-pass", variable: 'DB_ROOT_PASSWORD'),
-                        file(credentialsId: "${SPRING_PROFILE}-camper_park_RSA_private-key", variable: 'RSA_FILE'),
-                        file(credentialsId: "${SPRING_PROFILE}-camper_park-RSA-key", variable: 'RSA_PUB_FILE'),
+                        file(credentialsId: "${SPRING_PROFILE}-parceo_RSA_private-key", variable: 'RSA_FILE'),
+                        file(credentialsId: "${SPRING_PROFILE}-parceo-RSA-key", variable: 'RSA_PUB_FILE'),
                         string(credentialsId: "novu_api_key", variable: 'NOVU_SECRET_KEY')
                     ]) {
                         sh '''
-                            # Default backup for prod/stage when DB_DUMP_SOURCE is not set
-                            export DB_DUMP_SOURCE=${DB_DUMP_SOURCE:-"/home/kacper/database_backup/2026-05-24_12-00-01/2026-05-24_12-00-01-camper_park.sql.gz"}
-
                             export RSA_PRIVATE_PATH=$RSA_FILE
                             export RSA_PUBLIC_PATH=$RSA_PUB_FILE
 
                             echo "Managing environment with Docker Compose..."
 
-                            docker compose -p "camper-park-${SPRING_PROFILE}" -f compose-prod.yaml down
-                            docker compose -p "camper-park-${SPRING_PROFILE}" -f compose-prod.yaml up --build -d
+                            docker compose -p "parceo-${SPRING_PROFILE}" -f compose-prod.yaml down
+                            docker compose -p "parceo-${SPRING_PROFILE}" -f compose-prod.yaml up --build -d
                         '''
                     }
                 }
