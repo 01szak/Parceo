@@ -20,6 +20,8 @@
 
     <include file="database/mig/16-11-26/insert_transactions_based_on_reservation_price_mig.sql" relativeToChangelogFile="true" context="prod"/>
 
+    <include file="database/mig/21-12-26/set_null_for_empty_countries_mig.sql" relativeToChangelogFile="true" context="prod"/>
+
     <include file="database/demo/app_user.sql" relativeToChangelogFile="true" context="dev"/>
     <include file="database/demo/organisation.sql" relativeToChangelogFile="true" context="dev"/>
     <include file="database/demo/guest.sql" relativeToChangelogFile="true" context="dev"/>
