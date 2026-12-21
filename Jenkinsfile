@@ -2,8 +2,7 @@ pipeline {
     agent any
 
     parameters {
-        choice(name: 'COMPONENT', choices: ['all', 'backend', 'frontend'], description: 'Which part of the application to build and deploy')
-        choice(name: 'PROFILE', choices: ['stage', 'prod', 'migration-test'], description: 'Target environment (migration-test applies to backend only)')
+        choice(name: 'PROFILE', choices: ['stage', 'prod', 'migration-test'], description: 'Target environment')
     }
 
     tools {
@@ -13,25 +12,24 @@ pipeline {
     }
 
     environment {
-        APP_NAME        = "camper_park"
+        APP_NAME        = "parceo"
         SPRING_PROFILE  = "${params.PROFILE}"
 
         // Backend
-        EXTERNAL_PORT   = "${params.PROFILE == 'prod' ? '2000' : '2001'}"
-        LOCAL_PATH      = "/var/www/backend/camper_park_v2-${params.PROFILE}"
-        DB_NAME         = "camper_park_${params.PROFILE}"
+        EXTERNAL_PORT   = "${params.PROFILE == 'prod' ? '6000' : '6001'}"
+        LOCAL_PATH      = "/var/www/backend/parceo-${params.PROFILE}"
+        DB_NAME         = "parceo_${params.PROFILE}"
         DUMPS_DIR       = "/home/camper_park/backups"
         NOVU_SERVER_URL = "http://api:3000"
 
         // Frontend
-        TARGET_DIR      = "/var/www/html/parceo/${params.PROFILE}"
+        TARGET_DIR      = "/var/www/html/parceo/${params.PROFILE == 'prod' ? 'prod' : 'stage'}"
     }
 
     stages {
         stage('Initialize') {
             steps {
                 sh '''
-                    echo "Component: ${COMPONENT}"
                     echo "Environment: ${SPRING_PROFILE}"
                     java --version
                     mvn --version
@@ -44,22 +42,16 @@ pipeline {
         // ---------- Backend ----------
 
         stage('Backend: Build') {
-            when { expression { params.COMPONENT in ['all', 'backend'] } }
             steps {
                 dir('backend') {
-                    // Hardcoded profile forces Spring to use application-prod.properties
-                    sh "mvn clean package -DskipTests -Dspring.profiles.active=prod"
+                    withEnv(['SPRING_PROFILES_ACTIVE=test']) {
+                        sh 'mvn clean verify'
+                    }
                 }
             }
         }
 
         stage('Backend: Prepare Migration Dump') {
-            when {
-                allOf {
-                    expression { params.COMPONENT in ['all', 'backend'] }
-                    expression { params.PROFILE == 'migration-test' }
-                }
-            }
             steps {
                 script {
                     def latestFolder = sh(
@@ -92,27 +84,23 @@ pipeline {
         }
 
         stage('Backend: Deploy (Docker Compose)') {
-            when { expression { params.COMPONENT in ['all', 'backend'] } }
             steps {
                 dir('backend') {
                     withCredentials([
-                        usernamePassword(credentialsId: "camper_park_db_${SPRING_PROFILE}", passwordVariable: 'DB_PASSWORD', usernameVariable: 'DB_USER'),
+                        usernamePassword(credentialsId: "parceo_db_${SPRING_PROFILE}", passwordVariable: 'DB_PASSWORD', usernameVariable: 'DB_USER'),
                         string(credentialsId: "${SPRING_PROFILE}-db-root-pass", variable: 'DB_ROOT_PASSWORD'),
-                        file(credentialsId: "${SPRING_PROFILE}-camper_park_RSA_private-key", variable: 'RSA_FILE'),
-                        file(credentialsId: "${SPRING_PROFILE}-camper_park-RSA-key", variable: 'RSA_PUB_FILE'),
+                        file(credentialsId: "${SPRING_PROFILE}-parceo_RSA_private-key", variable: 'RSA_FILE'),
+                        file(credentialsId: "${SPRING_PROFILE}-parceo-RSA-key", variable: 'RSA_PUB_FILE'),
                         string(credentialsId: "novu_api_key", variable: 'NOVU_SECRET_KEY')
                     ]) {
                         sh '''
-                            # Default backup for prod/stage when DB_DUMP_SOURCE is not set
-                            export DB_DUMP_SOURCE=${DB_DUMP_SOURCE:-"/home/kacper/database_backup/2026-05-24_12-00-01/2026-05-24_12-00-01-camper_park.sql.gz"}
-
                             export RSA_PRIVATE_PATH=$RSA_FILE
                             export RSA_PUBLIC_PATH=$RSA_PUB_FILE
 
                             echo "Managing environment with Docker Compose..."
 
-                            docker compose -p "camper-park-${SPRING_PROFILE}" -f compose-prod.yaml down
-                            docker compose -p "camper-park-${SPRING_PROFILE}" -f compose-prod.yaml up --build -d
+                            docker compose -p "parceo-${SPRING_PROFILE}" -f compose-prod.yaml down
+                            docker compose -p "parceo-${SPRING_PROFILE}" -f compose-prod.yaml up --build -d
                         '''
                     }
                 }
@@ -122,12 +110,6 @@ pipeline {
         // ---------- Frontend ----------
 
         stage('Frontend: Build') {
-            when {
-                allOf {
-                    expression { params.COMPONENT in ['all', 'frontend'] }
-                    expression { params.PROFILE in ['stage', 'prod'] }
-                }
-            }
             steps {
                 dir('frontend') {
                     sh '''
@@ -139,12 +121,6 @@ pipeline {
         }
 
         stage('Frontend: Deploy') {
-            when {
-                allOf {
-                    expression { params.COMPONENT in ['all', 'frontend'] }
-                    expression { params.PROFILE in ['stage', 'prod'] }
-                }
-            }
             steps {
                 dir('frontend') {
                     sh """
@@ -163,7 +139,7 @@ pipeline {
             cleanWs()
         }
         success {
-            echo "Deployed '${params.COMPONENT}' to environment ${params.PROFILE}."
+            echo "Deployed to environment ${params.PROFILE}."
         }
         failure {
             echo "Deployment failed. Check the Jenkins logs."
