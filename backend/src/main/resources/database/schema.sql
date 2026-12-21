@@ -205,4 +205,7 @@ CREATE TABLE IF NOT EXISTS reservation_payment_transaction (
     CONSTRAINT fk_transaction_reservation_id_unique UNIQUE KEY (reservation_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- changeset 01szak:default_null_on_country_column
+-- preconditions onFail:MARK_RAN
+ALTER TABLE guest MODIFY COLUMN country VARCHAR(2) DEFAULT NULL
 
