@@ -88,7 +88,7 @@ pipeline {
                 dir('backend') {
                     withCredentials([
                         usernamePassword(credentialsId: "parceo_db_${SPRING_PROFILE}", passwordVariable: 'DB_PASSWORD', usernameVariable: 'DB_USER'),
-                        string(credentialsId: "${SPRING_PROFILE}-db-root-pass", variable: 'DB_ROOT_PASSWORD'),
+                        string(credentialsId: "${SPRING_PROFILE}-parceo-db-root-pass", variable: 'DB_ROOT_PASSWORD'),
                         file(credentialsId: "${SPRING_PROFILE}-parceo_RSA_private-key", variable: 'RSA_FILE'),
                         file(credentialsId: "${SPRING_PROFILE}-parceo-RSA-key", variable: 'RSA_PUB_FILE'),
                         string(credentialsId: "novu_api_key", variable: 'NOVU_SECRET_KEY')
