@@ -2,7 +2,7 @@
 services:
   db:
     image: mysql:9.1
-    container_name: camper_park-db-${SPRING_PROFILE}
+    container_name: parceo-db-${SPRING_PROFILE}
     restart: always
     environment:
       MYSQL_DATABASE: ${DB_NAME}
@@ -23,7 +23,7 @@ services:
 
   app:
     build: .
-    container_name: camper_park-app-${SPRING_PROFILE}
+    container_name: parceo-app-${SPRING_PROFILE}
     restart: always
     depends_on:
       db:
@@ -43,11 +43,11 @@ services:
       NOVU_SECRET_KEY: ${NOVU_SECRET_KEY}
       NOVU_SERVER_URL: ${NOVU_SERVER_URL}
     volumes:
-      - "/var/log/camper_park/${SPRING_PROFILE}:/var/log/camper_park"
+      - "/var/log/parceo/${SPRING_PROFILE}:/var/log/parceo"
       - "${RSA_PRIVATE_PATH}:/var/rsa/private.pem:ro"
       - "${RSA_PUBLIC_PATH}:/var/rsa/public.pem:ro"
     networks:
-      - camper_park-net
+      - parceo-net
       - novu_default
 networks:
   camper_park-net:
