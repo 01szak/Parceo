@@ -14,7 +14,7 @@ services:
       - "${DB_DUMP_SOURCE}:/docker-entrypoint-initdb.d/init.sql.gz"
 
     networks:
-      - camper_park-net
+      - parceo-net
     healthcheck:
       test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
       interval: 10s
@@ -50,7 +50,7 @@ services:
       - parceo-net
       - novu_default
 networks:
-  camper_park-net:
+  parceo-net:
     driver: bridge
   novu_default:
     external: true
