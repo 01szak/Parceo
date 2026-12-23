@@ -16,7 +16,7 @@ pipeline {
         SPRING_PROFILE  = "${params.PROFILE}"
 
         // Backend
-        EXTERNAL_PORT   = "${params.PROFILE == 'prod' ? '6000' : '6001'}"
+        EXTERNAL_PORT   = "${params.PROFILE == 'prod' ? '6001' : '6002'}"
         LOCAL_PATH      = "/var/www/backend/parceo-${params.PROFILE}"
         DB_NAME         = "parceo_${params.PROFILE}"
         DUMPS_DIR       = "/home/camper_park/backups"
